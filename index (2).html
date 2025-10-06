@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>York Towers – Monthly Performance (Interactive)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{--brand:#b58536;--bg:#0d1117;--card:#171e29;--line:#2a3442}
+    body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",sans-serif;background:var(--bg);color:#eef2f7}
+    .card{background:var(--card);border:1px solid var(--line)}
+    .chip{background:color-mix(in oklab, var(--brand) 18%, transparent);border:1px solid color-mix(in oklab, var(--brand) 40%, #000);color:#ffdca3}
+    input[type="number"], input[type="text"], select{color:#0b1220!important}
+    .kpi{background:rgba(255,255,255,.04);border:1px dashed #3b4452}
+    .rowBest{background:rgba(16,185,129,.08)}
+    /* Brand button (interactive) */
+    .btn-brand{position:relative; overflow:hidden; background:linear-gradient(135deg,#2563eb,#3b82f6); color:#fff; box-shadow:0 8px 24px rgba(59,130,246,.35); transition:transform .08s ease, box-shadow .2s ease;}
+    .btn-brand:hover{transform:translateY(-1px); box-shadow:0 10px 28px rgba(59,130,246,.45)}
+    .btn-brand:active{transform:translateY(0); box-shadow:0 6px 18px rgba(59,130,246,.35)}
+    .btn-brand[disabled]{opacity:.7; cursor:not-allowed;}
+    .ripple{position:absolute;border-radius:50%; transform:scale(0); animation:ripple .6s ease-out; background:rgba(255,255,255,.35); pointer-events:none}
+    @keyframes ripple{to{transform:scale(8); opacity:0}}
+    /* Toast */
+    .toast{position:fixed; right:18px; bottom:18px; background:#101827; color:#e5e7eb; border:1px solid #334155; padding:10px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transform:translateY(8px); transition:all .25s ease}
+    .toast.show{opacity:1; transform:translateY(0)}
+  </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen">
+  <div class="max-w-6xl mx-auto">
+    <!-- Header -->
+    <header class="card rounded-2xl p-6 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-full chip grid place-items-center font-bold">YT</div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold">York Towers — Monthly Performance</h1>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <label class="text-sm text-gray-300">Currency</label>
+        <select id="currency" class="bg-gray-200 rounded-lg px-2 py-1">
+          <option value="£" selected>£ (GBP)</option>
+          <option value="SAR">SAR</option>
+          <option value="$">$ (USD)</option>
+        </select>
+        <label class="text-sm text-gray-300 ml-3">Month</label>
+        <input id="reportMonth" type="month" class="bg-gray-200 rounded-lg px-2 py-1" />
+        <label class="text-sm text-gray-300 ml-3">Country</label>
+        <select id="marketCountry" class="bg-gray-200 rounded-lg px-2 py-1">
+          <option value="Saudi Arabia" selected>Saudi Arabia</option>
+          <option value="Oman">Oman</option>
+          <option value="Egypt">Egypt</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- KPIs -->
+    <section class="grid md:grid-cols-4 gap-4 mb-6">
+      <div class="kpi rounded-xl p-4 text-center">
+        <p class="text-gray-400 text-sm">Total Leads</p>
+        <p id="kpiLeads" class="text-4xl font-extrabold">0</p>
+      </div>
+      <div class="kpi rounded-xl p-4 text-center">
+        <p class="text-gray-400 text-sm">Total Spend</p>
+        <p id="kpiSpend" class="text-3xl font-extrabold">—</p>
+      </div>
+      <div class="kpi rounded-xl p-4 text-center">
+        <p class="text-gray-400 text-sm">Average CPA</p>
+        <p id="kpiCPA" class="text-3xl font-extrabold">—</p>
+      </div>
+      <div class="kpi rounded-xl p-4">
+        <p class="text-gray-400 text-sm">Best Platform (Lowest CPA)</p>
+        <div class="flex items-center justify-between mt-2">
+          <span id="bestPlatName" class="font-semibold">—</span>
+          <span id="bestPlatCPA" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 text-sm">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Table Card -->
+    <section class="card rounded-2xl p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-xl font-bold">Leads · Spend · CPA</h2>
+        <div class="flex gap-2">
+          <button id="addRow" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-semibold">Add Platform</button>
+          <button id="reset" class="px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 font-semibold">Reset</button>
+          <button id="print" class="px-3 py-2 rounded-lg bg-slate-600 hover:bg-slate-700 font-semibold">Print / PDF</button>
+          <button id="exportCsv" class="px-3 py-2 rounded-lg btn-brand font-semibold">Generate & Save Report</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-[color:var(--brand)]/20 text-gray-200">
+              <th class="py-3 px-3 text-left">Platform</th>
+              <th class="py-3 px-3 text-center">Leads</th>
+              <th class="py-3 px-3 text-center">Spend</th>
+              <th class="py-3 px-3 text-center">CPA</th>
+              <th class="py-3 px-3 text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody" class="divide-y divide-[color:var(--line)]"></tbody>
+          <tfoot>
+            <tr class="bg-yellow-500/20 font-bold">
+              <td class="py-3 px-3">Total</td>
+              <td id="tLeads" class="text-center">0</td>
+              <td id="tSpend" class="text-center">—</td>
+              <td id="tCPA" class="text-center">—</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section class="card rounded-2xl p-5 mt-6">
+      <h3 class="text-lg font-bold mb-3">Leads by Platform</h3>
+      <canvas id="leadChart" height="80"></canvas>
+    </section>
+    <!-- Toast container -->
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script>
+    // Lightweight chart (no external libs) using canvas
+    function drawBarChart(canvas, labels, values, colors) {
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth;
+      const cssHeight = 220; // higher chart for clearer labels
+      // Hi-DPI sizing
+      canvas.width = Math.max(300, cssWidth) * dpr;
+      canvas.height = cssHeight * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // scale once for crisp text
+
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+
+      // Plot area
+      const padLeft = 56, padRight = 20, padBottom = 42, padTop = 20;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+      const maxVal = Math.max(...values, 1);
+
+      // Nice ticks
+      const tickCount = 5;
+      const rawStep = maxVal / tickCount;
+      const pow10 = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const niceStep = Math.ceil(rawStep / pow10) * pow10;
+      const axisMax = niceStep * tickCount;
+
+      // Grid lines
+      ctx.strokeStyle = '#2f3a49';
+      ctx.lineWidth = 1;
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = '#9aa4b2';
+      ctx.textAlign = 'right';
+      for (let i = 0; i <= tickCount; i++) {
+        const y = padTop + plotH - (plotH * (i / tickCount));
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+        const val = Math.round(axisMax * (i / tickCount));
+        ctx.fillText(val, padLeft - 8, y + 4);
+      }
+
+      // Axes
+      ctx.strokeStyle = '#3b4452';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, padTop + plotH);
+      ctx.lineTo(w - padRight, padTop + plotH);
+      ctx.stroke();
+
+      // Bars
+      const n = values.length || 1;
+      const step = plotW / n;
+      const barW = Math.max(24, step * 0.6);
+      const radius = 6;
+
+      for (let i = 0; i < n; i++) {
+        const v = values[i];
+        const barH = (v / axisMax) * plotH;
+        const x = padLeft + i * step + (step - barW) / 2;
+        const y = padTop + plotH - barH;
+
+        // rounded bar
+        ctx.fillStyle = (colors && colors[i]) ? colors[i] : '#60a5fa';
+        const r = Math.min(radius, barH);
+        ctx.beginPath();
+        ctx.moveTo(x, y + barH);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.lineTo(x + barW - r, y);
+        ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+        ctx.lineTo(x + barW, y + barH);
+        ctx.closePath();
+        ctx.fill();
+
+        // value label with dark stroke for contrast
+        const label = String(v);
+        const inside = barH > 26; // if tall, draw inside
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        if (inside) {
+          ctx.textBaseline = 'middle';
+          const ly = y + Math.min(barH - 10, barH / 2);
+          ctx.fillStyle = '#0b1220';
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(x + 4, ly - 12, barW - 8, 20);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(label, x + barW / 2, ly + 2);
+        } else {
+          ctx.textBaseline = 'bottom';
+          const ly = y - 6;
+          ctx.strokeStyle = 'rgba(11,18,32,0.95)';
+          ctx.lineWidth = 4;
+          ctx.strokeText(label, x + barW / 2, ly);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(label, x + barW / 2, ly);
+        }
+
+        // x labels
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(labels[i], x + barW / 2, padTop + plotH + 24);
+      }
+    }
+
+
+    const defaultRows=[
+      {name:'Snapchat', leads:621, spend:6367},
+      {name:'Tiktok', leads:511, spend:6672},
+      {name:'Meta', leads:125, spend:2843},
+      {name:'Google', leads:0, spend:0},
+    ];
+
+    const tbody=document.getElementById('tbody');
+    const currencySel=document.getElementById('currency');
+
+    function fmtMoney(v){
+      if(v===null||v===undefined) return '—';
+      const cur=currencySel.value; const num=Number(v)||0; const s=num.toLocaleString(undefined,{maximumFractionDigits:2});
+      return (cur==='SAR'? 'SAR' : cur)+' '+s;
+    }
+
+    function rowTemplate(idx, p){
+      const id=`row_${idx}`; const leads=p.leads??0, spend=p.spend??0; const cpa=(leads>0? (spend/leads): null);
+      return `<tr id="${id}">
+        <td class="py-3 px-3">
+          <input type="text" value="${p.name||''}" class="w-36 sm:w-40 bg-gray-200 rounded-md px-2 py-1" />
+        </td>
+        <td class="py-3 px-3 text-center">
+          <input type="number" min="0" step="1" value="${leads}" class="w-28 bg-gray-200 rounded-md px-2 py-1 text-center" />
+        </td>
+        <td class="py-3 px-3 text-center">
+          <input type="number" min="0" step="0.01" value="${spend}" class="w-32 bg-gray-200 rounded-md px-2 py-1 text-center" />
+        </td>
+        <td class="py-3 px-3 text-center font-semibold">${cpa!==null? fmtMoney(cpa): '—'}</td>
+        <td class="py-3 px-3 text-center">
+          <button class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-xs">Delete</button>
+        </td>
+      </tr>`
+    }
+
+    function render(rows){
+      tbody.innerHTML=''; rows.forEach((p,i)=> tbody.insertAdjacentHTML('beforeend', rowTemplate(i,p)) );
+      attachRowListeners(); recalc(); updateChart();
+    }
+
+    function getRows(){
+      return [...tbody.querySelectorAll('tr')].map(tr=>{
+        const [nameEl, leadsEl, spendEl]=tr.querySelectorAll('input');
+        return {tr, name:nameEl.value.trim(), leads:Number(leadsEl.value)||0, spend:Number(spendEl.value)||0};
+      });
+    }
+
+    function highlightBest(rows){
+      rows.forEach(({tr})=> tr.classList.remove('rowBest'));
+      const withCPA=rows.map(r=> ({...r, cpa:(r.leads>0? r.spend/r.leads : Infinity)}));
+      withCPA.sort((a,b)=> a.cpa-b.cpa);
+      const best=withCPA[0];
+      if(best && best.cpa!==Infinity){ best.tr.classList.add('rowBest'); document.getElementById('bestPlatName').textContent=best.name||'—'; document.getElementById('bestPlatCPA').textContent=fmtMoney(best.cpa); }
+      else { document.getElementById('bestPlatName').textContent='—'; document.getElementById('bestPlatCPA').textContent='—'; }
+    }
+
+    function recalc(){
+      const rows=getRows();
+      let totalLeads=0, totalSpend=0;
+      rows.forEach(({tr,leads,spend})=>{
+        totalLeads+=leads; totalSpend+=spend;
+        const cpaCell=tr.children[3]; const cpa=(leads>0? (spend/leads): null); cpaCell.textContent=(cpa!==null? fmtMoney(cpa): '—');
+      });
+      document.getElementById('tLeads').textContent=totalLeads.toLocaleString();
+      document.getElementById('tSpend').textContent= fmtMoney(totalSpend);
+      document.getElementById('tCPA').textContent= (totalLeads>0? fmtMoney(totalSpend/totalLeads): '—');
+      document.getElementById('kpiLeads').textContent= totalLeads.toLocaleString();
+      document.getElementById('kpiSpend').textContent= fmtMoney(totalSpend);
+      document.getElementById('kpiCPA').textContent= (totalLeads>0? fmtMoney(totalSpend/totalLeads): '—');
+      highlightBest(rows);
+    }
+
+    function attachRowListeners(){
+      tbody.querySelectorAll('input').forEach(inp=> inp.addEventListener('input', ()=>{recalc(); updateChart();}));
+      tbody.querySelectorAll('button').forEach(btn=> btn.addEventListener('click', (e)=>{ e.preventDefault(); e.currentTarget.closest('tr').remove(); recalc(); updateChart(); }));
+    }
+
+    function updateChart(){
+      const rows=getRows();
+      const labels=rows.map(r=>r.name||'—');
+      const values=rows.map(r=>r.leads||0);
+      // brand colors map
+      const colMap={snap:'#FFFC00', snapchat:'#FFFC00', tiktok:'#111111', 'tik tok':'#111111', meta:'#1877F2', facebook:'#1877F2', google:'#34A853'};
+      const colors=labels.map(l=> colMap[l.trim().toLowerCase()] || '#60a5fa');
+      drawBarChart(document.getElementById('leadChart'), labels, values, colors);
+    }
+
+    document.getElementById('addRow').addEventListener('click', (e)=>{
+      e.preventDefault(); const idx=tbody.children.length;
+      tbody.insertAdjacentHTML('beforeend', rowTemplate(idx,{name:'New Platform', leads:0, spend:0}));
+      attachRowListeners(); recalc(); updateChart();
+    });
+
+    document.getElementById('reset').addEventListener('click', ()=> render(defaultRows));
+    document.getElementById('print').addEventListener('click', ()=> window.print());
+    document.getElementById('currency').addEventListener('change', ()=>{recalc();});
+
+    // Build CSV string from rows (pure function for testing)
+    function makeCSVFromRows(rows, cur){
+      const header=['Platform','Leads','Spend','CPA'];
+      const lines=[header.join(',')];
+      rows.forEach(r=>{
+        const cpa=(r.leads>0? r.spend/r.leads : 0);
+        lines.push([r.name, r.leads, (cur==='SAR'?'SAR':cur)+' '+r.spend, (cur==='SAR'?'SAR':cur)+' '+cpa.toFixed(2)].join(','));
+      });
+      const totalLeads=rows.reduce((a,b)=>a+(b.leads||0),0);
+      const totalSpend=rows.reduce((a,b)=>a+(b.spend||0),0);
+      const avgCPA=(totalLeads>0? totalSpend/totalLeads: 0);
+      lines.push(['Total', totalLeads, (cur==='SAR'?'SAR':cur)+' '+totalSpend, (cur==='SAR'?'SAR':cur)+' '+avgCPA.toFixed(2)].join(','));
+      const BOM='\uFEFF';
+      return BOM + lines.join('\n'); // **FIX** correct newline
+    }
+
+    // Export to CSV (uses the pure function above)
+    function showToast(msg){
+      const t=document.getElementById('toast');
+      t.textContent=msg; t.classList.add('show');
+      setTimeout(()=> t.classList.remove('show'), 2200);
+    }
+
+    function addRipple(e){
+      const btn=e.currentTarget; const r=document.createElement('span');
+      const rect=btn.getBoundingClientRect();
+      const size=Math.max(rect.width, rect.height);
+      r.className='ripple'; r.style.width=r.style.height=size+'px';
+      r.style.left=(e.clientX-rect.left-size/2)+'px';
+      r.style.top=(e.clientY-rect.top-size/2)+'px';
+      btn.appendChild(r); setTimeout(()=> r.remove(), 650);
+    }
+
+    function setLoading(btn, is){
+      if(is){
+        btn.disabled=true;
+        btn.dataset.old=btn.innerHTML;
+        btn.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" class="inline mr-2 animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" opacity="0.25"/><path d="M21 12a9 9 0 0 1-9 9"/></svg>Saving…';
+      } else {
+        btn.disabled=false; btn.innerHTML=btn.dataset.old||'Generate & Save Report';
+      }
+    }
+
+    function exportCSV(){
+      const rows=getRows();
+      if(rows.length===0){ showToast('No data to export'); return; }
+      const cur=currencySel.value;
+      const csv = makeCSVFromRows(rows, cur);
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download='york_towers_monthly_report.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('Report saved as CSV');
+    }
+
+    const exportBtn=document.getElementById('exportCsv');
+    exportBtn.addEventListener('click', (e)=>{ addRipple(e); setLoading(exportBtn,true); requestAnimationFrame(()=>{ exportCSV(); setTimeout(()=> setLoading(exportBtn,false), 900); }); });('click', exportCSV);
+
+    // --- Simple Tests (console) ---
+    function runTests(){
+      const sample=[{name:'A',leads:2,spend:10},{name:'B',leads:3,spend:15}];
+      const csv=makeCSVFromRows(sample,'£');
+      console.assert(csv.startsWith('\uFEFF')||csv.charCodeAt(0)===0xFEFF, 'CSV should start with BOM');
+      const lines=csv.replace(/^\uFEFF/, '').split('\n');
+      console.assert(lines.length===1+sample.length+1, 'CSV lines count should be header + rows + total');
+      console.assert(/A,2,£ 10,£ 5\.00/.test(csv), 'Row A formatting');
+      console.assert(/Total,5,£ 25,£ 5\.00/.test(csv), 'Total row formatting');
+    }
+
+    // init
+    render(defaultRows);
+    // set default month to current month if empty
+    (function(){
+      const m=document.getElementById('reportMonth');
+      if(m && !m.value){
+        const d=new Date();
+        const mm=String(d.getMonth()+1).padStart(2,'0');
+        m.value=`${d.getFullYear()}-${mm}`;
+      }
+    })();
+    runTests();
+
+    // --- Report view generator (creates section dynamically if not present) ---
+    function ensureReportView(){
+      let rv=document.getElementById('reportView');
+      if(rv) return rv;
+      const container=document.querySelector('.max-w-6xl.mx-auto');
+      const tpl=`<section id="reportView" class="card rounded-2xl p-6 mt-6">
+        <header class="flex items-center justify-between mb-4">
+        <div>
+          <h3 id="reportTitle" class="text-2xl font-bold">Monthly Performance Report</h3>
+          <p id="reportSubtitle" class="text-sm text-gray-300"></p>
+          <p id="reportAuthor" class="text-xs text-gray-400"></p>
+        </div>
+        <span id="reportTime" class="text-sm text-gray-300"></span>
+      </header>
+        <div class="grid md:grid-cols-4 gap-4 mb-6">
+          <div class="kpi rounded-xl p-4 text-center"><p class="text-gray-400 text-sm">Total Leads</p><p id="rvLeads" class="text-4xl font-extrabold">0</p></div>
+          <div class="kpi rounded-xl p-4 text-center"><p class="text-gray-400 text-sm">Total Spend</p><p id="rvSpend" class="text-3xl font-extrabold">—</p></div>
+          <div class="kpi rounded-xl p-4 text-center"><p class="text-gray-400 text-sm">Average CPA</p><p id="rvCPA" class="text-3xl font-extrabold">—</p></div>
+          <div class="kpi rounded-xl p-4 text-center"><p class="text-gray-400 text-sm">Best Platform</p><p id="rvBest" class="text-xl font-bold text-emerald-300">—</p></div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-[color:var(--line)]">
+          <table class="w-full text-sm">
+            <thead><tr class="bg-[color:var(--brand)]/20 text-gray-200"><th class="py-3 px-3 text-left">Platform</th><th class="py-3 px-3 text-center">Leads</th><th class="py-3 px-3 text-center">Spend</th><th class="py-3 px-3 text-center">CPA</th></tr></thead>
+            <tbody id="rvBody" class="divide-y divide-[color:var(--line)]"></tbody>
+            <tfoot><tr class="bg-yellow-500/20 font-bold"><td class="py-3 px-3">Total</td><td id="rvTLeads" class="text-center">0</td><td id="rvTSpend" class="text-center">—</td><td id="rvTCPA" class="text-center">—</td></tr></tfoot>
+          </table>
+        </div>
+        <div class="mt-6"><h4 class="text-lg font-bold mb-3">Leads by Platform (Report)</h4><canvas id="reportChart" height="80"></canvas></div>
+        <div class="flex justify-end mt-6"><button id="backEditor" class="px-4 py-2 rounded-lg bg-slate-600 hover:bg-slate-700 font-semibold">Back to Editor</button></div>
+      </section>`;
+      container.insertAdjacentHTML('beforeend', tpl);
+      document.getElementById('backEditor').addEventListener('click', ()=>{
+        document.getElementById('reportView').classList.add('hidden');
+        window.scrollTo({top:0, behavior:'smooth'});
+      });
+      return document.getElementById('reportView');
+    }
+
+    function brandColorsFor(labels){
+      const colMap={snap:'#FFFC00', snapchat:'#FFFC00', tiktok:'#111111', 'tik tok':'#111111', meta:'#1877F2', facebook:'#1877F2', google:'#34A853'};
+      return labels.map(l=> colMap[l.trim().toLowerCase()] || '#60a5fa');
+    }
+
+    function getMonthDisplay(){
+      const el=document.getElementById('reportMonth');
+      const v=el && el.value ? el.value : '';
+      const d = v ? new Date(v+'-01T00:00:00') : new Date();
+      const monthsEN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const mEN=monthsEN[d.getMonth()];
+      const mNum=(d.getMonth()+1);
+      const y=d.getFullYear();
+      return {en:`${mEN} ${y}`, ar:`${mNum} / ${y}`, y};
+    }
+
+    function getCountryDisplay(){
+      const sel=document.getElementById('marketCountry');
+      const val= sel ? sel.value : 'Saudi Arabia';
+      const arMap={'Saudi Arabia':'المملكة العربية السعودية','Oman':'عُمان','Egypt':'مصر'};
+      return {en:val, ar: arMap[val] || val};
+    }
+
+    function generateReportView(){
+      const rv=ensureReportView();
+      const rows=getRows();
+      // Titles from month & country
+      const month=getMonthDisplay();
+      const country=getCountryDisplay();
+      document.getElementById('reportTitle').textContent = `Advertising Performance Report — ${month.en} — ${country.en}`;
+      document.getElementById('reportSubtitle').textContent = `Market: ${country.en} • Period: ${month.en}`;
+      // ensure & set author line
+      const authorEl = document.getElementById('reportAuthor') || (function(){
+        const p=document.createElement('p');
+        p.id='reportAuthor';
+        p.className='text-xs text-gray-400';
+        document.getElementById('reportTitle').parentElement.appendChild(p);
+        return p;
+      })();
+      authorEl.textContent = 'by: Hassan Elsafei';
+
+      const totalLeads=rows.reduce((s,r)=>s+(r.leads||0),0);
+      const totalSpend=rows.reduce((s,r)=>s+(r.spend||0),0);
+      const avgCPA= totalLeads? totalSpend/totalLeads : 0;
+      document.getElementById('rvLeads').textContent= totalLeads.toLocaleString();
+      document.getElementById('rvSpend').textContent= fmtMoney(totalSpend);
+      document.getElementById('rvCPA').textContent= totalLeads? fmtMoney(avgCPA): '—';
+      const withCPA=rows.map(r=> ({...r, cpa:(r.leads>0? r.spend/r.leads: Infinity)})).sort((a,b)=>a.cpa-b.cpa);
+      const best=withCPA[0];
+      document.getElementById('rvBest').textContent= (best && best.cpa!==Infinity)? `${best.name} – ${fmtMoney(best.cpa)}` : '—';
+      const body=document.getElementById('rvBody'); body.innerHTML='';
+      rows.forEach(r=>{
+        const cpa = (r.leads>0? r.spend/r.leads : null);
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td class='py-3 px-3'>${r.name}</td><td class='py-3 px-3 text-center'>${(r.leads||0).toLocaleString()}</td><td class='py-3 px-3 text-center'>${fmtMoney(r.spend||0)}</td><td class='py-3 px-3 text-center'>${cpa!==null? fmtMoney(cpa): '—'}</td>`;
+        body.appendChild(tr);
+      });
+      document.getElementById('rvTLeads').textContent= totalLeads.toLocaleString();
+      document.getElementById('rvTSpend').textContent= fmtMoney(totalSpend);
+      document.getElementById('rvTCPA').textContent= totalLeads? fmtMoney(avgCPA): '—';
+      document.getElementById('reportTime').textContent = new Date().toLocaleString();
+      const labels=rows.map(r=>r.name||'—');
+      const values=rows.map(r=>r.leads||0);
+      const colors=brandColorsFor(labels);
+      drawBarChart(document.getElementById('reportChart'), labels, values, colors);
+      rv.classList.remove('hidden'); rv.scrollIntoView({behavior:'smooth', block:'start'});
+      showToast('Report view generated');
+    }
+
+    // Override existing click handlers to use the new flow (report + save)
+    (function(){
+      const oldBtn=document.getElementById('exportCsv');
+      const newBtn=oldBtn.cloneNode(true);
+      oldBtn.parentNode.replaceChild(newBtn, oldBtn);
+      newBtn.addEventListener('click', (e)=>{ addRipple(e); setLoading(newBtn,true); requestAnimationFrame(()=>{ generateReportView(); exportCSV(); setTimeout(()=> setLoading(newBtn,false), 900); }); });
+    })();
+  </script>
+</body>
+</html>
